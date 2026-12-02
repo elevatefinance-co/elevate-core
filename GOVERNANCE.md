@@ -48,10 +48,10 @@ There is no formal "core team" beyond the maintainer at this stage. As the contr
 Pull requests are welcome from anyone. To be mergeable, a PR MUST:
 
 1. **Carry at least one citation per rate / threshold / ceiling it touches.** The citation points to the exact Section + Finance Act + effective AY (for ITR), the CBIC notification number + date (for GST), or the CBDT circular reference (for TDS). The citation carries more weight than the numeric value; a correct number with no citation does not merge. See `CONTRIBUTING.md` for the citation registry shape.
-2. **Maintain >= 95% line / statement / function coverage and >= 90% branch coverage** for the module changed. The CI coverage gate is automatic.
+2. **Maintain >= 95% line / statement / function coverage and >= 91% branch coverage** across the package. The `core-quality` job enforces these thresholds on pull requests to main.
 3. **Introduce no runtime dependency.** Dev dependencies (test runners, build tools, lint tools) are fine.
 4. **Leave past assessment-year modules untouched.** A rule that changes with Finance Act 2026 lands as a new branch inside the AY-2026-27 module, never as an edit to AY-2024-25 code. Historical filings stay reproducible forever.
-5. **Pass typecheck, lint, tests, coverage gate, and gitleaks** in CI.
+5. **Pass typecheck, lint, tests, and coverage in CI.** The security workflow also scans for secrets.
 6. **Carry a Developer Certificate of Origin sign-off** on every commit (`git commit -s`). The DCO is the IP boundary that allows the library to be embedded in commercial products without source-disclosure obligation.
 
 The maintainer reviews on these six checks and on the citation accuracy. Stylistic nits are handled post-merge if needed. The fixture-first discipline (a fixture file lands before the implementation file in the same PR) is a strong norm; PRs that add code without a paired fixture are sent back for the fixture before the implementation review begins.

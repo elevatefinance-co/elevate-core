@@ -2,7 +2,7 @@
  * Globals are enabled so test files do not need to import describe / it / expect / vi - this matches the
  * convention used by every adopter who consumes the library through vitest.
  * The coverage gate is the contract:
- * lines / statements / functions at >= 95% and branches at >= 90% are non-negotiable in CI.
+ * lines / statements / functions at >= 95% and branches at >= 91% are required in CI.
  * Index barrels and type-only modules are excluded because they are pure re-exports - including them
  * would inflate coverage numbers without exercising real logic.
  */
@@ -21,7 +21,7 @@ export default defineConfig({
       thresholds: {
         lines: 95,
         functions: 95,
-        branches: 90,
+        branches: 91,
         statements: 95,
       },
     },

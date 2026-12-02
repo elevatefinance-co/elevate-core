@@ -337,7 +337,7 @@ Each example is a self-contained `.ts` file. Run with `tsx` or copy into your pr
 +----------------------------+------------------------------------+
 ```
 
-Coverage gate enforced in CI: lines, statements, functions all >= 95%; branches >= 90%. Index barrel modules and `types/` folders are excluded - they are pure type re-exports.
+The CI gate requires package-wide coverage of >= 95% for lines, statements, and functions, and >= 91% for branches. Index barrels and type-only files are excluded.
 
 ```bash
 pnpm test                         # one-shot
@@ -380,7 +380,7 @@ git add .changeset/*.md
 git commit -m "chore: release notes for X"
 ```
 
-When the PR merges, the release workflow at `.github/workflows/release.yml` versions the package, generates notes, builds, and publishes to npm with `--provenance` (OIDC attestation, verifiable on the npm page).
+Maintainers run the Release workflow manually on main to open or update the Changesets version PR. They review the version changes before publishing to npm separately.
 
 ---
 
@@ -390,7 +390,7 @@ Pull requests are welcome from anyone. To merge, a PR must:
 
 1. **Cite the law.** Every rate, threshold, or ceiling change carries a `Citation` pointing to the exact Section + Finance Act + effective AY (and ICAI Guidance Note where relevant). The citation is the bar; the maintainer checks it before merging.
 
-2. **Maintain >= 95% coverage and >= 90% branch coverage** on the module touched. CI enforces this; PR cannot merge without it.
+2. **Maintain >= 95% coverage for lines, functions, and statements, and >= 91% for branches** across the package. The `core-quality` job enforces these thresholds.
 
 3. **Introduce zero runtime dependencies.** Dev dependencies are fine.
 

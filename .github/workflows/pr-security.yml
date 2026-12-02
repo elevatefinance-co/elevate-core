@@ -1,15 +1,9 @@
-# PR security workflow. elevate-core ships open-source under MIT post-launch; license compliance is STRICT (any copyleft dependency fails the PR). Secret scanning (TruffleHog with verified-only filter), static analysis (Semgrep), license compliance, and GitHub-native dependency-review. The CI scanner pairs with the husky pre-commit gitleaks hook (runs locally before every push) and GitHub's native secret scanning (continuous repo-wide pattern matching on Team plan); three overlapping layers without paying for the gitleaks-action commercial license. CodeQL is added as a separate workflow (codeql.yml) so when this repo flips open-source the Code Scanning result upload that requires GHAS on private repos becomes free on the public repo; semgrep continues to run alongside CodeQL because the OWASP Top Ten + JavaScript + TypeScript packs catch findings the default CodeQL config misses. External forks run the same gate; the workflow uses pull_request (not pull_request_target) so fork code never gains write access to the repository.
-#
-# Supply-chain posture: trufflesecurity/trufflehog is pinned to a 40-char commit SHA (the tj-actions/changed-files compromise of March 2025 hit thousands of repos via mutable `@vN` refs). Every job opens with step-security/harden-runner in audit mode; persist-credentials: false on every checkout; minimum permissions per job. The dependency-review-action step blocks PRs that introduce dependencies with known CVEs at moderate-or-higher severity and rejects any copyleft (GPL-2.0 / GPL-3.0 / AGPL-3.0 / LGPL-3.0) license that would compromise the MIT-licensed public core.
+# Scan Git history, source, licenses, and PR dependencies.
 
 name: pr-security
 
 on:
-  workflow_dispatch:
-
-concurrency:
-  group: pr-security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,6 +21,7 @@ jobs:
       contents: read
     steps:
       - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
         with:
           egress-policy: audit
           disable-sudo: true
@@ -53,7 +48,6 @@ jobs:
       image: semgrep/semgrep@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d # 1.185.0
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,6 +81,7 @@ jobs:
       contents: read
     steps:
       - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
         with:
           egress-policy: audit
           disable-sudo: true
@@ -103,14 +98,14 @@ jobs:
 
   dependency-review:
     name: dependency-review
-    if: github.event_name == 'pull_request'
+    if: github.event.repository.private == false || vars.ENABLE_GITHUB_CODE_SECURITY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
         with:
           egress-policy: audit
           disable-sudo: true
@@ -122,4 +117,3 @@ jobs:
         with:
           fail-on-severity: moderate
           deny-licenses: GPL-2.0, GPL-3.0, AGPL-3.0, LGPL-3.0
-          comment-summary-in-pr: on-failure

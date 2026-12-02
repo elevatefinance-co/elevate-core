@@ -6,7 +6,7 @@ This document tells you which channel to use for which class of report and what 
 
 ## Threat model in one paragraph
 
-The library builds an ESM package with zero declared runtime dependencies. Consumers import functions and pass numbers in. The library returns numbers and structured citations out. There is no I/O, no network, no randomness, no time, no secrets, no PII boundary. The only surfaces a third party can attack are: the rule-encoding (does the library compute the legally-correct number for the inputs?), the published package supply chain (is the version on npm what the maintainer published?), and the build-tooling toolchain (does the build process leak intent or secret material into the published artefact?). Dependabot alerts, staged and outgoing PostgreSQL credential checks, local pre-commit Gitleaks scanning, and manually dispatched security workflows cover the development and release toolchain.
+The library builds an ESM package with zero declared runtime dependencies. Consumers import functions and pass numbers in. The library returns numbers and structured citations out. There is no I/O, no network, no randomness, no time, no secrets, no PII boundary. The only surfaces a third party can attack are: the rule-encoding (does the library compute the legally-correct number for the inputs?), the published package supply chain (is the version on npm what the maintainer published?), and the build-tooling toolchain (does the build process leak intent or secret material into the published artefact?). Dependabot alerts, staged and outgoing PostgreSQL credential checks, local pre-commit Gitleaks scanning, and GitHub Actions security workflows on pull requests to main cover the development and release toolchain.
 
 ## What counts as a security report
 
@@ -60,6 +60,8 @@ ESLint enforces the runtime restrictions. Separate checks cover secrets and depe
 | Dependency review     | The package declares no runtime dependencies. The `supply-chain-guard` workflow checks the workspace lockfile with OSV.                                    |
 
 Run the relevant lint and security checks before merging a change.
+
+Core runs CodeQL and GitHub Dependency Review on public repositories. To enable these checks on a private repository with GitHub Code Security, set the Actions variable `ENABLE_GITHUB_CODE_SECURITY` to `true`.
 
 ## Disclosure timeline
 

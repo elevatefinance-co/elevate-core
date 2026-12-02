@@ -1,10 +1,4 @@
-# OSSF Scorecard. Scores the repository against the open-source security best-practices framework (token-permissions, branch-protection, code-review, dangerous-workflow, pinned-dependencies, sast, signed-releases, vulnerabilities, etc.). Publishes a badge consumable from README.md and uploads results as SARIF to the Security tab.
-#
-# Visibility gate: Scorecard is designed for PUBLIC repositories. On a private repo its GraphQL ListCommits query fails with "Resource not accessible by integration" because the default GITHUB_TOKEN cannot enumerate private-repo commit history without GHAS. The entire job is gated on `github.event.repository.private == false` so the workflow file is present (Scorecard starts working the moment the repo flips public at launch) without producing a permanently-red run pre-flip.
-#
-# Trigger cadence: weekly Monday 00:30 UTC + every push to main (catches regressions immediately). Pull-request runs are intentionally skipped because Scorecard is a posture audit, not a per-PR gate.
-#
-# Supply-chain posture: ossf/scorecard-action is pinned to a 40-char commit SHA. step-security/harden-runner audit; persist-credentials: false; permissions minimised to the SARIF upload + the id-token Scorecard's signing-attestation step requires.
+# Manually report OpenSSF Scorecard results for public repositories.
 
 name: scorecard
 
@@ -13,10 +7,6 @@ on:
 
 permissions:
   contents: read
-
-defaults:
-  run:
-    shell: bash
 
 jobs:
   scorecard:
@@ -31,6 +21,7 @@ jobs:
       actions: read
     steps:
       - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
         with:
           egress-policy: audit
           disable-sudo: true

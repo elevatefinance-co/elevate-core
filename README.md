@@ -371,7 +371,7 @@ The library follows SemVer. Versions are managed via changesets.
 | Bug fix on current AY                        | Patch version bump                                                     |
 | New section coverage                         | Minor version bump                                                     |
 
-Every PR includes a changeset describing the user-visible change. On merge to main, the changesets workflow opens a release PR; merging that PR publishes the new version to npm.
+Each PR with a user-visible change includes a changeset. Maintainers dispatch the Release workflow on main to open or update the version PR. npm publication is a separate release step.
 
 Read the full version history in `CHANGELOG.md`.
 

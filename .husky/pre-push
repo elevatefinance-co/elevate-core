@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Pre-push hook. Runs the fast local static-check gate before any push to a remote: typecheck plus lint. The vitest suite and Stryker mutation pass are owned by the CI pr-gate workflow (the authoritative single run per change). Never bypass via --no-verify; fix the underlying issue first.
+# Run typecheck and lint before pushing. The core-quality job enforces coverage on PRs to main.
 
 . ./scripts/security/hook-runtime.sh || exit 1
 

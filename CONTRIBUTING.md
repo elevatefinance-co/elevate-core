@@ -81,19 +81,19 @@ The library targets very high coverage because the rules under test are statutor
 | Lines      | >= 95%    |
 | Statements | >= 95%    |
 | Functions  | >= 95%    |
-| Branches   | >= 90%    |
+| Branches   | >= 91%    |
 
 The gate is not aspirational. A PR that drops coverage below the threshold fails CI. If you must add a code path that genuinely cannot be exercised in a unit test (extremely rare in a pure-function library), open the discussion on the PR before merging; the maintainers will help you find the missing fixture.
 
 ## Submitting a pull request
 
-| Field               | Value                                                                         |
-| ------------------- | ----------------------------------------------------------------------------- |
-| Target branch       | `main`                                                                        |
-| Required artefacts  | Citation entry; fixture file; implementation; changeset note                  |
-| Required CI signals | typecheck, lint, tests, coverage gate, gitleaks                               |
-| Required review     | One maintainer approval; until a second maintainer joins, the founding author |
-| Merge style         | Squash-merge with the changeset note as the squash body                       |
+| Field              | Value                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| Target branch      | `main`                                                                                                  |
+| Required artefacts | Citation entry; fixture file; implementation; changeset note                                            |
+| CI signals         | `core-quality` requires the build, unit tests, coverage, commit checks, and applicable security checks. |
+| Required review    | One maintainer approval; until a second maintainer joins, the founding author                           |
+| Merge style        | Squash-merge with the changeset note as the squash body                                                 |
 
 The PR description follows the template at `.github/pull_request_template.md`. The most important fields are the primary-source URL and the worked-example numbers; the rest is mechanical.
 

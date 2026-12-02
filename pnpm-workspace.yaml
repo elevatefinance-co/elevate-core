@@ -1,6 +1,13 @@
 packages:
   - 'packages/*'
 
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  # Keep the reviewed Windows security update. Remove after 2026-12-06 03:57 UTC.
+  - 'cross-spawn@7.1.2'
+
 overrides:
   cross-spawn: 7.1.2
   '@stryker-mutator/core@10.1.1>minimatch': '11.0.9'
