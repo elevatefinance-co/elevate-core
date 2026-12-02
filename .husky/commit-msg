@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Commit-message hook. Validates the message against commitlint.config.cjs before the commit is recorded. If the message is not Conventional Commits, the commit is aborted. Never bypass via --no-verify; fix the message and `git commit` again.
+
+. ./scripts/security/hook-runtime.sh || exit 1
+
+pnpm exec commitlint --edit "$1"

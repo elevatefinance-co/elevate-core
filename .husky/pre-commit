@@ -1,0 +1,21 @@
+#!/usr/bin/env sh
+# Check staged credentials, format source, and type-check before committing.
+
+. ./scripts/security/hook-runtime.sh || exit 1
+
+set -e
+
+ruby --disable-gems scripts/security/check-postgres-urls.rb --staged
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --no-banner --redact --config .gitleaks.toml
+else
+  printf 'warn: gitleaks not installed, skipping secret scan.\n'
+  printf '      install via `brew install gitleaks` to enable the pre-commit check.\n'
+fi
+
+pnpm exec lint-staged --concurrent 1
+
+ruby --disable-gems scripts/security/check-staged.rb
+
+pnpm typecheck

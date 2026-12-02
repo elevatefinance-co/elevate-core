@@ -1,0 +1,38 @@
+name: setup-elevate-core
+description: Install the pinned runtime and package manager, then install from the reviewed lockfile.
+inputs:
+  checkout-path:
+    description: Checkout path relative to GITHUB_WORKSPACE
+    required: false
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: ${{ inputs.checkout-path }}/.nvmrc
+        package-manager-cache: false
+    - name: Set up the package manager pinned in the manifest
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: ${{ inputs.checkout-path }}/package.json
+        run_install: false
+    - name: Set up Ruby for the independent lockfile check
+      uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+      with:
+        working-directory: ${{ inputs.checkout-path }}
+        bundler: none
+        bundler-cache: false
+    - name: Verify manifest, lockfile and registry integrity
+      shell: bash
+      working-directory: ${{ inputs.checkout-path }}
+      run: ruby --disable-gems scripts/security/check-lock.rb
+    - name: Install locked dependencies without lifecycle scripts
+      shell: bash
+      working-directory: ${{ inputs.checkout-path }}
+      run: pnpm install --frozen-lockfile --ignore-scripts
+    - name: Check installed lifecycle scripts against approved package identities
+      shell: bash
+      working-directory: ${{ inputs.checkout-path }}
+      run: ruby --disable-gems scripts/security/check-lock.rb --installed
