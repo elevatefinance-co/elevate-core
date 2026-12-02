@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "automerge": false,
+  "extends": ["config:recommended"],
+  "minimumReleaseAge": "3 days",
+  "timezone": "Asia/Kolkata",
+  "prConcurrentLimit": 4
+}

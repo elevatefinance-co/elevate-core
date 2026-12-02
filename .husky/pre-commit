@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# Pre-commit hook chain. Four stages in order: gitleaks secret scan (hard fail on a detected secret; skipped with a warning when the binary is not on PATH), lint-staged (prettier --write + eslint --fix on staged TypeScript files, re-staged automatically), character-set audit (pure 7-bit GSM-7 across every source / config / docs file; test files exempt for deliberate Unicode behaviour where present), and project-wide tsc --noEmit. The runtime helper selects the Node version pinned by the repository. Never bypass via --no-verify.
+
+. ./scripts/security/hook-runtime.sh || exit 1
+
+set -e
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --no-banner --redact --config .gitleaks.toml
+else
+  printf 'warn: gitleaks not installed, skipping secret scan.\n'
+  printf '      install via `brew install gitleaks` to enable the pre-commit check.\n'
+fi
+
+pnpm exec lint-staged --concurrent 1
+
+ruby --disable-gems scripts/security/check-staged.rb
+
+pnpm typecheck
