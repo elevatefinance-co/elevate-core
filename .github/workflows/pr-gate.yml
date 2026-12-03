@@ -1,0 +1,169 @@
+name: pr-gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+concurrency:
+  group: pr-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: core-build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
+        with:
+          egress-policy: audit
+          disable-sudo: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: ./.github/actions/setup-elevate-core
+      - name: Check tracked files for inline PostgreSQL credentials
+        run: ruby --disable-gems scripts/security/check-postgres-urls.rb --tree HEAD
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm build
+      - name: Unit tests with coverage enforcement
+        run: pnpm -C packages/core test --coverage
+
+      - name: SHA-pin audit -- every third-party action uses a 40-char commit SHA (GitHub-owned actions/* keep @vN per org policy)
+        run: |
+          set -euo pipefail
+          violations=$(grep -rnE "^\s*-?\s*uses: " .github/workflows .github/actions 2>/dev/null \
+            | grep -vE "uses: actions/[a-zA-Z0-9_-]+@v[0-9]+" \
+            | grep -vE "uses: github/codeql-action/[a-zA-Z0-9_-]+@v[0-9]+" \
+            | grep -vE "uses: \./" \
+            | grep -vE "uses: docker://" \
+            | grep -vE "uses: [a-zA-Z0-9_./-]+@[a-f0-9]{40}( |$)" \
+            || true)
+          if [ -n "$violations" ]; then
+            echo "unpinned or mutable-ref third-party action uses (must be a 40-char commit SHA with a # vX.Y.Z comment):"
+            echo "$violations"
+            exit 1
+          fi
+
+      - name: character-set audit -- pure 7-bit GSM-7 ASCII outside intentional unicode test fixtures
+        run: |
+          set -euo pipefail
+          violations=$(LC_ALL=C grep -rPln '[^\x09\x0A\x0D\x20-\x7E]' packages/core/src docs README.md *.md 2>/dev/null || true)
+          if [ -n "$violations" ]; then
+            echo "non-GSM-7 / non-printable-ASCII characters in:"
+            echo "$violations"
+            exit 1
+          fi
+
+      - name: comment-discipline audit -- no // line comments in source (use /* */ at file header only)
+        run: |
+          set -euo pipefail
+          violations=$(grep -rnE "^[[:space:]]*//[^/]" packages/core/src 2>/dev/null | grep -vE "@ts-expect-error|stryker-disable" || true)
+          if [ -n "$violations" ]; then
+            echo "// line-comments in source files:"
+            echo "$violations"
+            exit 1
+          fi
+
+      - name: interface audit -- no interface declarations (use type alias)
+        run: |
+          set -euo pipefail
+          violations=$(grep -rn "^interface " packages/core/src 2>/dev/null || true)
+          if [ -n "$violations" ]; then
+            echo "interface declarations:"
+            echo "$violations"
+            exit 1
+          fi
+
+      - name: eslint-disable audit -- no eslint-disable directives
+        run: |
+          set -euo pipefail
+          violations=$(grep -rn "eslint-disable" packages/core/src 2>/dev/null || true)
+          if [ -n "$violations" ]; then
+            echo "eslint-disable directives:"
+            echo "$violations"
+            exit 1
+          fi
+
+      - name: stryker-disable audit -- no Stryker disable directives
+        run: |
+          set -euo pipefail
+          violations=$(grep -rn "Stryker disable" packages/core/src 2>/dev/null || true)
+          if [ -n "$violations" ]; then
+            echo "Stryker disable directives:"
+            echo "$violations"
+            exit 1
+          fi
+
+      - name: ts-ignore audit -- no @ts-ignore (use @ts-expect-error with an issue reference)
+        run: |
+          set -euo pipefail
+          violations=$(grep -rn "@ts-ignore" packages/core/src 2>/dev/null || true)
+          if [ -n "$violations" ]; then
+            echo "@ts-ignore directives:"
+            echo "$violations"
+            exit 1
+          fi
+
+  conventional:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/pr-conventional-commits.yml
+
+  security:
+    uses: ./.github/workflows/pr-security.yml
+
+  supply-chain:
+    uses: ./.github/workflows/supply-chain-guard.yml
+
+  codeql:
+    if: github.event.repository.private == false || vars.ENABLE_GITHUB_CODE_SECURITY == 'true'
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml
+
+  core-quality:
+    name: core-quality
+    needs: [quality, conventional, security, supply-chain, codeql]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require all applicable checks to pass
+        env:
+          CHECKS: ${{ toJSON(needs) }}
+          CODEQL_REQUIRED: ${{ github.event.repository.private == false || vars.ENABLE_GITHUB_CODE_SECURITY == 'true' }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+
+          checks = json.loads(os.environ["CHECKS"])
+          required = {"quality", "conventional", "security", "supply-chain", "codeql"}
+          if checks.keys() != required:
+              raise SystemExit("The set of completed Core gates is incomplete or unexpected.")
+          codeql_required = os.environ["CODEQL_REQUIRED"]
+          if codeql_required not in {"true", "false"}:
+              raise SystemExit("Invalid CodeQL eligibility.")
+          for job, check in checks.items():
+              expected = "skipped" if job == "codeql" and codeql_required == "false" else "success"
+              if check["result"] != expected:
+                  raise SystemExit(f"{job} had result {check['result']}, expected {expected}.")
+              print(f"{job}: {expected}")
+          PYTHON

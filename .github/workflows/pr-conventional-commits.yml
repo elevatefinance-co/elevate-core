@@ -1,0 +1,40 @@
+# Validate commits and the squash-merge subject for pull requests to main.
+
+name: pr-conventional-commits
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate-commits:
+    name: pr-conventional-commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
+        with:
+          egress-policy: audit
+          disable-sudo: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-elevate-core
+      - name: Validate PR commits and title
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          pnpm exec commitlint --from "$PR_BASE_SHA" --to "$PR_HEAD_SHA"
+          printf '%s\n' "$PR_TITLE" | pnpm exec commitlint

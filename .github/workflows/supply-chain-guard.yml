@@ -1,0 +1,77 @@
+name: supply-chain-guard
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  osv-scan:
+    name: OSV-Scanner (lockfile CVEs)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Ruby for lockfile validation and scanner inputs
+        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0
+        with:
+          bundler: none
+          bundler-cache: false
+      - name: Check tracked files for inline PostgreSQL credentials
+        run: ruby --disable-gems scripts/security/check-postgres-urls.rb --tree HEAD
+      - name: Verify scanner and scan locally against public vulnerability databases
+        run: |
+          bash scripts/security/scan-locks.sh
+      - name: Keep OSV-Scanner SARIF with the workflow artifacts
+        if: ${{ !cancelled() && hashFiles('results.sarif') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: osv-sarif
+          path: results.sarif
+          retention-days: 14
+
+  lockfile-lint:
+    name: Registry integrity, install hooks, licenses and SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
+        with:
+          egress-policy: audit
+          disable-sudo: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-elevate-core
+        id: dependencies
+      - name: STRICT license compliance for the MIT-licensed library
+        run: |
+          set -euo pipefail
+          pnpm licenses list --prod --json > "$RUNNER_TEMP/core-licenses.json"
+          node -e 'const licenses = require(process.argv[1]); const accepted = new Set(["MIT","BSD-2-Clause","BSD-3-Clause","Apache-2.0","ISC","CC0-1.0","0BSD","Unlicense","MIT-0","Python-2.0"]); for (const type of Object.keys(licenses)) if (!accepted.has(type)) throw Error("Review unapproved production license: " + type)' "$RUNNER_TEMP/core-licenses.json"
+      - name: Export CycloneDX using the pinned package manager
+        id: sbom
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: pnpm sbom --sbom-format cyclonedx --lockfile-only > "$RUNNER_TEMP/dependencies.cdx.json"
+      - name: Keep SBOM with the workflow artifacts
+        if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-sbom
+          path: ${{ runner.temp }}/dependencies.cdx.json
+          retention-days: 14

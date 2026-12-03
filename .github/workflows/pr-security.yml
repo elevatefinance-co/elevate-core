@@ -1,0 +1,96 @@
+# Scan Git history, source, licenses, and PR dependencies.
+
+name: pr-security
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  trufflehog:
+    name: trufflehog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
+        with:
+          egress-policy: audit
+          disable-sudo: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Inspect Git history locally without credential verification
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.0/trufflehog_3.100.0_linux_amd64.tar.gz -o "$RUNNER_TEMP/trufflehog.tgz"
+          echo "b2d85eba59865e98f45c9fc9f77d2c6d62df529fdd5755af121304ea5a7cecbb  $RUNNER_TEMP/trufflehog.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/trufflehog.tgz" -C "$RUNNER_TEMP" trufflehog
+          if ! "$RUNNER_TEMP/trufflehog" git "file://$GITHUB_WORKSPACE" --no-update --no-verification --results=unverified,unknown --fail >/dev/null 2>&1; then
+            echo "::error::The secret scan found a candidate or could not complete. Inspect locally with redacted output."
+            exit 1
+          fi
+
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d # 1.185.0
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: semgrep scan with the OWASP Top Ten plus TypeScript plus JavaScript packs
+        run: |
+          set -euo pipefail
+          semgrep scan --error \
+            --config p/owasp-top-ten \
+            --config p/typescript \
+            --config p/javascript \
+            --sarif --output semgrep.sarif \
+            --metrics off \
+            --exclude node_modules \
+            --exclude dist \
+            --exclude coverage \
+            --exclude reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          retention-days: 30
+
+  dependency-review:
+    name: dependency-review
+    if: github.event.repository.private == false || vars.ENABLE_GITHUB_CODE_SECURITY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@9af89fc71515a100421586dfdb3dc9c984fbf411
+        if: github.event.repository.private == false || vars.ENABLE_STEPSECURITY_HARDEN_RUNNER == 'true'
+        with:
+          egress-policy: audit
+          disable-sudo: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          deny-licenses: GPL-2.0, GPL-3.0, AGPL-3.0, LGPL-3.0

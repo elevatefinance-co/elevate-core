@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# Run typecheck and lint before pushing. The core-quality job enforces coverage on PRs to main.
+
+. ./scripts/security/hook-runtime.sh || exit 1
+
+set -e
+
+ruby --disable-gems scripts/security/check-postgres-urls.rb --push
+
+pnpm typecheck
+pnpm lint
